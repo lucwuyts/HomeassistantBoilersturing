@@ -1,100 +1,35 @@
 automation:
-
-  #
-  # BC003
-  #
   - id: boiler_publish_mqtt_controller
-    alias: "BC003 - Publish MQTT Controller"
-
+    alias: "BC003 - Publish Forecast State"
     trigger:
       - platform: homeassistant
         event: start
-
       - platform: time_pattern
         seconds: "/30"
-
       - platform: state
-        entity_id:
-          - binary_sensor.boiler_heating_allowed
-          - input_number.boiler_peak_limit
-          - input_number.boiler_peak_safety_margin_wh
-          - input_number.boiler_peak_min_on_seconds
-          - input_number.boiler_power
-          - input_number.boiler_max_runtime
-          - input_number.boiler_restart_delay
-          - input_number.boiler_stop_hold
-          - binary_sensor.shelly_boiler_warm_enough
-
-      - platform: state
-        entity_id: input_boolean.energy_new_quarter
-        to: "on"
-
-    action:
-
-      - service: script.boiler_publish_controller
-
-    mode: restart
-
-  #
-  # BC004
-  #
-  - id: boiler_reset_warm_enough_on_start_time
-    alias: "BC004 - Reset Warm Enough On Start Time"
-
-    trigger:
-      - platform: state
-        entity_id: binary_sensor.boiler_heating_allowed
-        to: "on"
-
-      - platform: time
-        at: input_datetime.boiler_day_start_time
-
-      - platform: state
-        entity_id: input_datetime.boiler_day_start_time
-
+        entity_id: input_boolean.ems_kwartierpiek_voorspelling_actief
       - platform: event
         event_type: automation_reloaded
-
-    condition:
-      - condition: state
-        entity_id: binary_sensor.boiler_heating_allowed
-        state: "on"
-
-      - condition: state
-        entity_id: binary_sensor.boiler_shelly_offline
-        state: "off"
-
     action:
+      - service: script.boiler_publish_controller
+    mode: restart
 
-      - service: script.boiler_reset_warm_enough
-
-    mode: single
-
-  #
-  # BC005
-  #
   - id: boiler_shelly_offline_alert
     alias: "BC005 - Shelly Boiler Offline Alert"
-
     trigger:
       - platform: state
         entity_id: binary_sensor.boiler_shelly_offline
         to: "on"
         for: "00:01:00"
-
       - platform: homeassistant
         event: start
-
       - platform: event
         event_type: automation_reloaded
-
     condition:
       - condition: state
         entity_id: binary_sensor.boiler_shelly_offline
         state: "on"
-
     action:
-
       - variables:
           shelly_last_seen_text: >
             {% set seen = states('sensor.boiler_shelly_last_seen') %}
@@ -106,118 +41,50 @@ automation:
             {% else %}
               {{ as_timestamp(seen) | timestamp_custom('%d-%m-%Y %H:%M:%S', true) }}
             {% endif %}
-
       - service: pyscript.send_mail
         continue_on_error: true
         data:
           subject: "Shelly boilercontroller offline"
-          message: >
-            Shelly boilercontroller is langer dan 5 minuten offline.
-            Laatste heartbeat:
-            {{ shelly_last_seen_text }}.
-            Controleer Shelly Pro 1 / wifi / voeding.
+          message: "Shelly boilercontroller is offline. Laatste heartbeat: {{ shelly_last_seen_text }}."
           recipients:
             - luc.wuyts@a-d-e.net
-          html: >
-            <!DOCTYPE html>
-            <html>
-            <body>
-            <h1>Shelly boilercontroller offline</h1>
-            <p>
-              De Shelly boilercontroller is langer dan 5 minuten offline.
-            </p>
-            <p>
-              Laatste heartbeat:
-              <b>{{ shelly_last_seen_text }}</b>
-            </p>
-            <p>
-              Controleer Shelly Pro 1 / wifi / voeding.
-            </p>
-            <br>
-            <i>Dit bericht werd automatisch verzonden.</i>
-            </body>
-            </html>
-
       - action: notify.pushover
         continue_on_error: true
         data:
           title: "Shelly boilercontroller offline"
-          message: >
-            Shelly boilercontroller - geen antwoord meer sedert
-            {{ shelly_last_seen_text }}.
-            Controleer Shelly Pro 1 / wifi / voeding.
+          message: "Shelly offline sinds {{ shelly_last_seen_text }}."
           data:
             priority: 1
-
       - service: persistent_notification.create
         data:
           notification_id: boiler_shelly_offline
           title: "Shelly boilercontroller offline"
-          message: >
-            Shelly boilercontroller is langer dan 5 minuten offline.
-            Controleer Shelly Pro 1 / wifi / voeding.
-
+          message: "De Shelly boilercontroller is niet bereikbaar."
       - service: logbook.log
         data:
           name: "Boiler Controller"
-          message: >
-            Shelly boilercontroller is langer dan 5 minuten offline.
+          message: "Shelly boilercontroller is offline."
           entity_id: binary_sensor.boiler_shelly_offline
-
     mode: single
 
-
-  #
-  # BC006
-  #
   - id: boiler_shelly_online_recovery
     alias: "BC006 - Shelly Boiler Online Recovery"
-
     trigger:
       - platform: state
         entity_id: binary_sensor.boiler_shelly_offline
         to: "off"
-
     action:
-
-      - variables:
-          shelly_last_seen_text: >
-            {% set seen = states('sensor.boiler_shelly_last_seen') %}
-            {% if seen in ['unknown', 'unavailable', 'none', ''] %}
-              {% set seen = states('sensor.boiler_shelly_last_seen_2') %}
-            {% endif %}
-            {% if seen in ['unknown', 'unavailable', 'none', ''] %}
-              onbekend
-            {% else %}
-              {{ as_timestamp(seen) | timestamp_custom('%d-%m-%Y %H:%M:%S', true) }}
-            {% endif %}
-
-      - action: notify.pushover
-        continue_on_error: true
-        data:
-          title: "Shelly boilercontroller online"
-          message: >
-            Shelly - opnieuw bereikbaar sinds
-            {{ shelly_last_seen_text }}
-          data:
-            priority: 0
-
       - service: persistent_notification.dismiss
         data:
           notification_id: boiler_shelly_offline
-
       - service: persistent_notification.create
         data:
           notification_id: boiler_shelly_online
           title: "Shelly boilercontroller online"
-          message: >
-            Shelly boilercontroller is opnieuw online.
-
+          message: "Shelly boilercontroller is opnieuw online."
       - service: logbook.log
         data:
           name: "Boiler Controller"
-          message: >
-            Shelly boilercontroller is opnieuw online.
+          message: "Shelly boilercontroller is opnieuw online."
           entity_id: binary_sensor.boiler_shelly_offline
-
     mode: single

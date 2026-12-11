@@ -1,26 +1,9 @@
 # Reason Codes
 
-Reason codes beschrijven waarom verwarmen wel of niet toegestaan is. Home Assistant mag reason codes gebruiken voor planning en diagnose. Shelly gebruikt eigen stopredenen voor lokale controlleracties.
+Shelly status uses plain stop-reason text for the simplified local controller.
 
-## Home Assistant planner reasons
-
-| Code | Omschrijving |
-| ---- | ------------ |
-| 0 | Verwarmen toegestaan |
-| 1 | Vóór het ingestelde startuur |
-| 3 | Boiler vandaag reeds verwarmd |
-| 4 | Wachttijd of planning actief |
-| 5 | Verwachte kwartierpiek te hoog |
-| 6 | Communicatieprobleem |
-| 7 | Fallback actief |
-
-## Shelly stop reasons
-
-| Code/tekst | Betekenis |
-| ---------- | --------- |
-| `Heating not allowed` | HA-configuratie staat verwarmen niet toe |
-| `Maximum runtime exceeded` | Shelly max runtime bereikt |
-| `Restart delay active` | Shelly restart delay blokkeert starten |
-| `Watchdog timeout` | Geen recente geldige HA-berichten |
-| `Peak limit exceeded` | Shelly stopt omdat het laatste veilige uitschakelmoment voor de kwartierpiek bereikt is |
-| `Boiler warm enough` | Shelly detecteerde dat de boiler warm genoeg is |
+| Stopreden | Betekenis |
+| --------- | --------- |
+| `Before 23:00 start` | De eerste dagelijkse cyclus is nog niet begonnen |
+| `Quarter-hour peak forecast active` | Home Assistant meldt een actieve kwartierpiekvoorspelling |
+| `120 relay-on minutes reached` | De teller heeft 7200 seconden met het relais aan bereikt |

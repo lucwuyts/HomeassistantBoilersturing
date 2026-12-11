@@ -1,36 +1,30 @@
 /******************************************************************************
- *
- * Boiler Controller Firmware (BCF)
- *
- * File        : 20_constants.js
- * Description : Constants and enumerations
- *
+ * Constants and enumerations.
  ******************************************************************************/
 
 const CONFIG =
 {
-    HEARTBEAT_INTERVAL    : 60000,
-    DIAGNOSTICS_INTERVAL  : 300000,
-    CONTROLLER_TIMEOUT    : 120000,
-    WATCHDOG_INTERVAL     : 60000,
-    WATCHDOG_TIMEOUT      : 600000,
-    WATCHDOG_MIN_UPTIME   : 300,
-    WATCHDOG_REBOOT_GAP   : 3600000,
-    BOOT_DELAY            : 30,
-    STOP_HOLD             : 300,
-    SCRIPT_ERROR_REBOOT_LIMIT : 5,
-    SCRIPT_ERROR_MAX_LENGTH   : 120,
-    RELAY_ID              : 0,
-    WARMUP_MIN_RUNTIME    : 300,
-    DEFAULT_MAX_RUNTIME   : 10800,
-    DEBUG_LEVEL           : 2,
-    RUNTIME_INTERVAL      : 1000
+    HEARTBEAT_INTERVAL       : 60000,
+    DIAGNOSTICS_INTERVAL     : 300000,
+    CONTROLLER_TIMEOUT       : 120000,
+    WATCHDOG_INTERVAL        : 60000,
+    WATCHDOG_TIMEOUT         : 600000,
+    WATCHDOG_MIN_UPTIME      : 300,
+    WATCHDOG_REBOOT_GAP      : 3600000,
+    BOOT_DELAY               : 30,
+    SCRIPT_ERROR_REBOOT_LIMIT: 5,
+    SCRIPT_ERROR_MAX_LENGTH  : 120,
+    RELAY_ID                 : 0,
+    START_HOUR               : 23,
+    TARGET_HEATING_SECONDS   : 7200,
+    DEBUG_LEVEL              : 2,
+    RUNTIME_INTERVAL         : 1000
 };
 
 const STORAGE =
 {
     KEY     : "statistics",
-    VERSION : 1
+    VERSION : 2
 };
 
 const TOPIC =
@@ -57,17 +51,7 @@ const STATE =
 
 const STOP_REASON =
 {
-    HEATING_NOT_ALLOWED : "Heating not allowed",
-
-    MAX_RUNTIME         : "Maximum runtime exceeded",
-
-    PEAK_LIMIT          : "Peak limit exceeded",
-
-    WARM_ENOUGH         : "Boiler warm enough",
-
-    STOP_HOLD           : "Stop hold active",
-
-    RESTART_DELAY       : "Restart delay active",
-
-    WATCHDOG_TIMEOUT    : "Watchdog timeout"
+    BEFORE_START_TIME : "Before 23:00 start",
+    PEAK_PREDICTION   : "Quarter-hour peak forecast active",
+    WARM_ENOUGH       : "120 relay-on minutes reached"
 };

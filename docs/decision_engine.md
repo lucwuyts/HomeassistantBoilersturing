@@ -1,128 +1,28 @@
 # Decision Logic
 
-## Doel
+## Invoer
 
-De beslissingslogica is verdeeld over Home Assistant en Shelly.
+Home Assistant publiceert alleen de toestand van `input_boolean.ems_kwartierpiek_voorspelling_actief` als `boiler.config.peak_prediction_active`.
 
-Home Assistant berekent planning en energiewaarden. Shelly neemt de lokale controllerbeslissing en schakelt het relais.
-
-## Home Assistant planner
-
-Home Assistant bepaalt:
-
-- of de gebruiker/controller verwarmen toestaat;
-- of het ingestelde dagelijkse startuur al bereikt is;
-- de voorspelde kwartierpiek;
-- de pieklimiet;
-- de piekmarge;
-- de kwartierenergie tot nu toe;
-- de voorspelde kwartierenergie met en zonder boiler;
-- de resterende Wh-ruimte in het kwartier;
-- het verwachte boilervermogen;
-- het actuele woningvermogen.
-
-Het resultaat wordt gepubliceerd via MQTT als `boiler.config` en `boiler.energy`.
-
-## Shelly controller
-
-Shelly beslist:
-
-- of het relais aan of uit moet;
-- of max runtime bereikt is;
-- of restart delay actief is;
-- of de boiler warm genoeg is;
-- of de voorspelde piek te hoog is;
-- of communicatie met Home Assistant nog betrouwbaar is;
-- of persistentie moet worden bijgewerkt.
-
-## Lokale beslissingsvolgorde Shelly
+## Lokale Shelly-regeling
 
 ```text
-Restart delay actief?
-    ja -> niet starten
+Nieuwe lokale verwarmingscyclus om 23:00?
+    ja -> reset cyclus-aan-tijd en warm_enough
 
-Heating enabled false?
-    ja -> stoppen
+Nog geen cyclus gestart of warm_enough al waar?
+    ja -> relais uit
 
-Warm enough actief?
-    ja -> niet starten
-
-Laatste veilige uitschakelmoment bereikt?
-    ja -> stoppen en restart delay starten zodra minimum looptijd dit toelaat
-
-Max runtime bereikt?
-    ja -> stoppen en restart delay starten
-
-Watchdog fout?
-    ja -> veilige fallback of stoppen
+Home Assistant online en piekvoorspelling actief?
+    ja -> relais uit; aan-tijd blijft behouden
 
 Anders:
-    verwarmen toegestaan
+    relais aan en werkelijke relais-aan-tijd optellen
+
+Cumulatieve relais-aan-tijd >= 7200 seconden?
+    ja -> warm_enough bewaren en relais uit
 ```
 
-## Piekbeslissing
+Na 120 seconden zonder controllerbericht geldt de laatst ontvangen voorspelling niet meer. De Shelly gebruikt dan de lokale planning. Zodra Home Assistant weer berichten stuurt, wordt de actuele voorspelling meteen toegepast.
 
-Home Assistant berekent:
-
-```text
-max_quarter_energy_wh = peak_limit * 0.25
-
-predicted_with_boiler_wh =
-    quarter_energy_wh
-    + (projected_power_w * remaining_seconds / 3600)
-
-projected_power_w is het actuele woningvermogen. Als het relais uit staat,
-telt Home Assistant het boilervermogen alleen mee wanneer verwarmen toegestaan
-is en Shelly niet `warm_enough` meldt.
-
-peak_headroom_wh =
-    max_quarter_energy_wh - predicted_with_boiler_wh
-
-latest_safe_off_seconds =
-    aantal seconden dat de boiler nog kan blijven verwarmen
-    zonder de kwartierlimiet minus veiligheidsmarge te overschrijden
-```
-
-Shelly interpreteert:
-
-```text
-latest_safe_off_seconds > 0 betekent:
-    boiler mag blijven verwarmen.
-
-latest_safe_off_seconds <= 0 betekent:
-    boiler moet uit om de kwartierlimiet te beschermen.
-```
-
-Shelly schakelt dus niet uit zodra de projectie boven de limiet zou eindigen als de boiler tot het einde van het kwartier aan blijft. Shelly wacht tot het laatste veilige uitschakelmoment bereikt is, zodat de boiler zo lang mogelijk kan verwarmen.
-
-Binnen `peak_min_on_seconds` stopt Shelly alleen meteen wanneer de gemeten kwartierenergie de harde kwartierlimiet al bereikt heeft.
-
-Home Assistant geeft dus geen direct stopcommando; het levert de meetwaarden waarop Shelly beslist.
-
-## Warm genoeg
-
-Home Assistant stuurt `heating_enabled` op basis van het ingestelde startuur. Vanaf dat uur is deze waarde `true`, ook wanneer Shelly eerder `warm_enough` meldde.
-
-Shelly gebruikt `warm_enough` lokaal:
-
-```text
-warm_enough true betekent: verwarmen mag volgens HA, maar Shelly start het relais niet omdat de boiler al voldoende opgewarmd is.
-```
-
-De vlag is een status- en diagnoseveld voor Home Assistant en Grafana. Ze is geen HA-planningsvoorwaarde.
-
-Home Assistant reset `warm_enough` bij het ingestelde startuur en wanneer dat startuur wordt aangepast terwijl verwarmen al toegestaan is. De reset gebruikt een niet-retained MQTT-command en heeft geen dagbeperking.
-
-## Prioriteiten
-
-| Prioriteit | Omschrijving |
-| ---------- | ------------ |
-| 1 | Veiligheid |
-| 2 | Communicatie/watchdog |
-| 3 | Bescherming tegen piekoverschrijding |
-| 4 | Comfort |
-| 5 | Energieprijs of optimalisatie |
-
-## Uitbreidingen
-
-Nieuwe optimalisaties zoals PV, batterij of dynamische tarieven horen eerst in Home Assistant. Alleen de noodzakelijke uitkomst of meetwaarde gaat naar Shelly. Shelly blijft beperkt tot lokale, deterministische veiligheids- en relaisbeslissingen.
+Een Home Assistant-herstart wist geen Shelly-status. Teller en `warm_enough` zijn Shelly-persistent en worden niet door Home Assistant teruggezet.

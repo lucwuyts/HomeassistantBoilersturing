@@ -1,122 +1,87 @@
 /******************************************************************************
- *
- * Boiler Controller Firmware (BCF)
- *
- * File        : 110_boiler.js
- * Description : Boiler manager
- *
+ * Boiler controller: local schedule, peak pause and heating time.
  ******************************************************************************/
 
-function isPeakLimitExceeded()
+function currentLocalDate()
 {
-    let maxEnergy =
-        boiler.energy.quarter_max_energy_wh;
-
-    let predictedEnergy =
-        boiler.energy.predicted_with_boiler_wh;
-
-    let quarterEnergy =
-        boiler.energy.quarter_energy_wh;
-
-    let latestSafeOff =
-        boiler.energy.latest_safe_off_seconds;
-
-    if (maxEnergy <= 0)
+    let now = new Date();
+    if (now.getFullYear() < 2020)
     {
-        return boiler.energy.peak_margin < 0;
+        return null;
     }
+    return now;
+}
 
-    if (predictedEnergy <= 0)
+function cycleDateKey()
+{
+    let now = currentLocalDate();
+    if (now === null)
     {
-        return boiler.energy.peak_margin < 0;
+        return "";
     }
-
-    if (quarterEnergy >= maxEnergy)
+    if (now.getHours() < CONFIG.START_HOUR)
     {
-        return true;
+        now.setDate(now.getDate() - 1);
     }
+    return "" + now.getFullYear() + "-" +
+        ("0" + (now.getMonth() + 1)).slice(-2) + "-" +
+        ("0" + now.getDate()).slice(-2);
+}
 
-    if (latestSafeOff > 0)
+function ensureHeatingCycle()
+{
+    let now = currentLocalDate();
+    if (now === null)
     {
         return false;
     }
 
-    if (!boiler.status.relay)
+    let key = cycleDateKey();
+    if (now.getHours() >= CONFIG.START_HOUR &&
+        key !== boiler.status.heating_cycle_date)
     {
-        return true;
+        boiler.status.heating_cycle_date = key;
+        boiler.status.heating_seconds_this_cycle = 0;
+        boiler.status.warm_enough = false;
+        boiler.status.warm_enough_since = "";
+        savePersistentData();
+        log(DEBUG.INFO, "[INFO] ", "New daily heating cycle: " + key);
+        publishStatus();
     }
 
-    return boiler.status.runtime >= boiler.config.peak_min_on_seconds;
+    return key !== "" && key === boiler.status.heating_cycle_date;
 }
-
-//-----------------------------------------------------------------------------
 
 function evaluateController()
 {
     if (boiler.status.boot_delay_active)
     {
-        log(DEBUG.INFO, "[INFO] ", "Boot delay active");
-
         return;
     }
 
-    if (boiler.status.restart_delay_active)
+    if (!ensureHeatingCycle())
     {
-        log(DEBUG.INFO, "[INFO] ", "Restart delay active");
-
-        forceRelayOff();
-
-        return;
-    }
-
-    if (boiler.status.stop_hold_active)
-    {
-        log(DEBUG.INFO, "[INFO] ", "Stop hold active");
-
-        return;
-    }
-
-    if (!boiler.config.heating_enabled)
-    {
-        stopBoiler(STOP_REASON.HEATING_NOT_ALLOWED);
-
+        stopBoiler(STOP_REASON.BEFORE_START_TIME);
         return;
     }
 
     if (boiler.status.warm_enough)
     {
-        if (boiler.status.relay)
-        {
-            stopBoiler(STOP_REASON.WARM_ENOUGH);
-        }
-
-        log(DEBUG.INFO, "[INFO] ", "Boiler already warm enough");
-
+        stopBoiler(STOP_REASON.WARM_ENOUGH);
         return;
     }
 
-    if (isPeakLimitExceeded())
+    // When HA is online, the forecast pauses heating. During an HA outage,
+    // use the local 23:00 schedule and ignore the stale forecast value.
+    if (boiler.status.controller_online &&
+        boiler.config.peak_prediction_active)
     {
-        log(DEBUG.WARNING, "[WARNING] ", "Peak limit exceeded");
-
-        if (boiler.status.relay)
-        {
-            startRestartDelay();
-
-            stopBoiler(STOP_REASON.PEAK_LIMIT);
-        }
-        else if (updateLastStopReason(STOP_REASON.PEAK_LIMIT))
-        {
-            publishStatus();
-        }
-
+        stopBoiler(STOP_REASON.PEAK_PREDICTION);
         return;
     }
 
     startBoiler();
 }
-
-//-----------------------------------------------------------------------------
 
 function startBoiler()
 {
@@ -126,46 +91,25 @@ function startBoiler()
     }
 
     boiler.status.runtime = 0;
-
     boiler.status.starts_today++;
-
     boiler.status.total_starts++;
-
     boiler.status.last_start = "" + monotonicMs;
 
     log(DEBUG.INFO, "[INFO] ", "Boiler started");
-
     savePersistentData();
-
     relayOn();
 }
-
-//-----------------------------------------------------------------------------
 
 function stopBoiler(reason)
 {
     if (!boiler.status.relay)
     {
-        if (updateLastStopReason(reason))
-        {
-            publishStatus();
-        }
-
+        updateLastStopReason(reason);
         return;
     }
 
-    boiler.status.runtime = 0;
-
     updateLastStopReason(reason);
-
-    if (reason !== STOP_REASON.WARM_ENOUGH)
-    {
-        startStopHold();
-    }
-
     log(DEBUG.INFO, "[INFO] ", "Boiler stopped (" + reason + ")");
-
     savePersistentData();
-
     relayOff();
 }

@@ -1,32 +1,31 @@
 const FIRMWARE =
 {
 NAME        : "Boiler Controller",
-VERSION     : "2026.11.11-02",
+VERSION     : "2026.12.11-02",
 API         : 1
 };
 const CONFIG =
 {
-HEARTBEAT_INTERVAL    : 60000,
-DIAGNOSTICS_INTERVAL  : 300000,
-CONTROLLER_TIMEOUT    : 120000,
-WATCHDOG_INTERVAL     : 60000,
-WATCHDOG_TIMEOUT      : 600000,
-WATCHDOG_MIN_UPTIME   : 300,
-WATCHDOG_REBOOT_GAP   : 3600000,
-BOOT_DELAY            : 30,
-STOP_HOLD             : 300,
-SCRIPT_ERROR_REBOOT_LIMIT : 5,
-SCRIPT_ERROR_MAX_LENGTH   : 120,
-RELAY_ID              : 0,
-WARMUP_MIN_RUNTIME    : 300,
-DEFAULT_MAX_RUNTIME   : 10800,
-DEBUG_LEVEL           : 2,
-RUNTIME_INTERVAL      : 1000
+HEARTBEAT_INTERVAL       : 60000,
+DIAGNOSTICS_INTERVAL     : 300000,
+CONTROLLER_TIMEOUT       : 120000,
+WATCHDOG_INTERVAL        : 60000,
+WATCHDOG_TIMEOUT         : 600000,
+WATCHDOG_MIN_UPTIME      : 300,
+WATCHDOG_REBOOT_GAP      : 3600000,
+BOOT_DELAY               : 30,
+SCRIPT_ERROR_REBOOT_LIMIT: 5,
+SCRIPT_ERROR_MAX_LENGTH  : 120,
+RELAY_ID                 : 0,
+START_HOUR               : 23,
+TARGET_HEATING_SECONDS   : 7200,
+DEBUG_LEVEL              : 2,
+RUNTIME_INTERVAL         : 1000
 };
 const STORAGE =
 {
 KEY     : "statistics",
-VERSION : 1
+VERSION : 2
 };
 const TOPIC =
 {
@@ -49,109 +48,81 @@ ERROR   : "ERROR"
 };
 const STOP_REASON =
 {
-HEATING_NOT_ALLOWED : "Heating not allowed",
-MAX_RUNTIME         : "Maximum runtime exceeded",
-PEAK_LIMIT          : "Peak limit exceeded",
-WARM_ENOUGH         : "Boiler warm enough",
-STOP_HOLD           : "Stop hold active",
-RESTART_DELAY       : "Restart delay active",
-WATCHDOG_TIMEOUT    : "Watchdog timeout"
+BEFORE_START_TIME : "Before 23:00 start",
+PEAK_PREDICTION   : "Quarter-hour peak forecast active",
+WARM_ENOUGH       : "120 relay-on minutes reached"
 };
 let boiler =
 {
 config :
 {
-heating_enabled : false,
-max_runtime     : CONFIG.DEFAULT_MAX_RUNTIME,
-restart_delay   : 900,
-stop_hold       : CONFIG.STOP_HOLD,
-peak_safety_margin_wh : 50,
-peak_min_on_seconds   : 60
-},
-energy :
-{
-predicted_quarter_peak : 0,
-peak_limit             : 0,
-peak_margin            : 0,
-boiler_power           : 0,
-house_power            : 0,
-house_power_valid      : false,
-quarter_elapsed_seconds   : 0,
-quarter_remaining_seconds : 0,
-quarter_energy_wh         : 0,
-quarter_max_energy_wh     : 0,
-predicted_with_boiler_wh  : 0,
-predicted_without_boiler_wh : 0,
-peak_headroom_wh          : 0,
-latest_safe_off_seconds   : 0,
-peak_decision             : "unknown"
+peak_prediction_active : false
 },
 status :
 {
-state                  : STATE.BOOTING,
-relay                  : false,
-runtime                : 0,
-starts_today           : 0,
-starts_today_date      : "",
-total_starts           : 0,
-total_runtime          : 0,
-firmware_boots         : 0,
-watchdog               : false,
-watchdog_reboots       : 0,
-watchdog_reason        : "",
-last_watchdog_reboot   : 0,
-script_error_count     : 0,
-last_script_error      : "",
-last_script_error_context : "",
-last_script_error_time : "",
-watchdog_problem_since : 0,
-uptime                 : 0,
-wifi_rssi              : 0,
-wifi_connected         : false,
-mqtt_connected         : false,
-ram_free               : 0,
-firmware_version       : "",
-script_version         : FIRMWARE.VERSION,
-controller_online      : false,
-controller_timeout     : CONFIG.CONTROLLER_TIMEOUT / 1000,
-last_controller_update : "",
-last_controller_seen   : 0,
-last_controller_age    : 0,
-last_mqtt_seen         : "",
-last_mqtt_seen_ms      : 0,
-controller_config_received : false,
-last_update            : "",
-last_start             : "",
-last_stop              : "",
-last_stop_reason       : "",
-stop_hold_active       : false,
-stop_hold_remaining    : 0,
-warm_enough            : false,
-warm_enough_since      : "",
-warmup_min_runtime     : CONFIG.WARMUP_MIN_RUNTIME,
-boot_delay_active      : false,
-boot_delay_remaining   : 0,
-restart_delay_active   : false,
-restart_remaining      : 0
+state                    : STATE.BOOTING,
+relay                    : false,
+runtime                  : 0,
+heating_seconds_this_cycle: 0,
+heating_cycle_date       : "",
+starts_today             : 0,
+starts_today_date        : "",
+total_starts             : 0,
+total_runtime            : 0,
+firmware_boots           : 0,
+watchdog                 : false,
+watchdog_reboots         : 0,
+watchdog_reason          : "",
+last_watchdog_reboot     : 0,
+script_error_count       : 0,
+last_script_error        : "",
+last_script_error_context: "",
+last_script_error_time   : "",
+watchdog_problem_since   : 0,
+uptime                   : 0,
+wifi_rssi                : 0,
+wifi_connected           : false,
+mqtt_connected           : false,
+ram_free                 : 0,
+firmware_version         : "",
+script_version           : FIRMWARE.VERSION,
+controller_online        : false,
+controller_timeout       : CONFIG.CONTROLLER_TIMEOUT / 1000,
+last_controller_update   : "",
+last_controller_seen     : 0,
+last_controller_age      : 0,
+last_mqtt_seen           : "",
+last_mqtt_seen_ms        : 0,
+controller_config_received: false,
+last_update              : "",
+last_start               : "",
+last_stop                : "",
+last_stop_reason         : "",
+warm_enough              : false,
+warm_enough_since        : "",
+boot_delay_active        : false,
+boot_delay_remaining     : 0
 }
 };
 let persistent =
 {
-version         : STORAGE.VERSION,
-firmware_boots  : 0,
-starts_today    : 0,
-starts_today_date : "",
-total_starts    : 0,
-total_runtime   : 0,
-warm_enough     : false,
-warm_enough_since : "",
-watchdog_reboots : 0,
-watchdog_reason : "",
-last_watchdog_reboot : 0,
-script_error_count : 0,
-last_script_error : "",
-last_script_error_context : "",
-last_script_error_time : ""
+version                   : STORAGE.VERSION,
+firmware_boots            : 0,
+starts_today              : 0,
+starts_today_date         : "",
+total_starts              : 0,
+total_runtime             : 0,
+heating_seconds_this_cycle: 0,
+heating_cycle_date        : "",
+warm_enough               : false,
+warm_enough_since         : "",
+watchdog_reboots          : 0,
+watchdog_reason           : "",
+last_watchdog_reboot      : 0,
+script_error_count        : 0,
+last_script_error         : "",
+last_script_error_context: "",
+last_script_error_time    : ""
 };
 function log(level, prefix, text)
 {
@@ -240,27 +211,22 @@ scriptErrorHandling = false;
 }
 function copyPersistentToStatus()
 {
-boiler.status.firmware_boots = persistent.firmware_boots;
-boiler.status.starts_today = persistent.starts_today;
-boiler.status.starts_today_date =
-persistent.starts_today_date || "";
-boiler.status.total_starts = persistent.total_starts;
-boiler.status.total_runtime = persistent.total_runtime;
+boiler.status.firmware_boots = persistent.firmware_boots || 0;
+boiler.status.starts_today = persistent.starts_today || 0;
+boiler.status.starts_today_date = persistent.starts_today_date || "";
+boiler.status.total_starts = persistent.total_starts || 0;
+boiler.status.total_runtime = persistent.total_runtime || 0;
+boiler.status.heating_seconds_this_cycle = persistent.heating_seconds_this_cycle || 0;
+boiler.status.heating_cycle_date = persistent.heating_cycle_date || "";
 boiler.status.warm_enough = persistent.warm_enough === true;
-boiler.status.warm_enough_since =
-persistent.warm_enough_since || "";
+boiler.status.warm_enough_since = persistent.warm_enough_since || "";
 boiler.status.watchdog_reboots = persistent.watchdog_reboots || 0;
 boiler.status.watchdog_reason = persistent.watchdog_reason || "";
-boiler.status.last_watchdog_reboot =
-persistent.last_watchdog_reboot || 0;
-boiler.status.script_error_count =
-persistent.script_error_count || 0;
-boiler.status.last_script_error =
-persistent.last_script_error || "";
-boiler.status.last_script_error_context =
-persistent.last_script_error_context || "";
-boiler.status.last_script_error_time =
-persistent.last_script_error_time || "";
+boiler.status.last_watchdog_reboot = persistent.last_watchdog_reboot || 0;
+boiler.status.script_error_count = persistent.script_error_count || 0;
+boiler.status.last_script_error = persistent.last_script_error || "";
+boiler.status.last_script_error_context = persistent.last_script_error_context || "";
+boiler.status.last_script_error_time = persistent.last_script_error_time || "";
 }
 function copyStatusToPersistent()
 {
@@ -269,29 +235,23 @@ persistent.starts_today = boiler.status.starts_today;
 persistent.starts_today_date = boiler.status.starts_today_date;
 persistent.total_starts = boiler.status.total_starts;
 persistent.total_runtime = boiler.status.total_runtime;
+persistent.heating_seconds_this_cycle = boiler.status.heating_seconds_this_cycle;
+persistent.heating_cycle_date = boiler.status.heating_cycle_date;
 persistent.warm_enough = boiler.status.warm_enough;
 persistent.warm_enough_since = boiler.status.warm_enough_since;
 persistent.watchdog_reboots = boiler.status.watchdog_reboots;
 persistent.watchdog_reason = boiler.status.watchdog_reason;
-persistent.last_watchdog_reboot =
-boiler.status.last_watchdog_reboot;
-persistent.script_error_count =
-boiler.status.script_error_count;
-persistent.last_script_error =
-boiler.status.last_script_error;
-persistent.last_script_error_context =
-boiler.status.last_script_error_context;
-persistent.last_script_error_time =
-boiler.status.last_script_error_time;
+persistent.last_watchdog_reboot = boiler.status.last_watchdog_reboot;
+persistent.script_error_count = boiler.status.script_error_count;
+persistent.last_script_error = boiler.status.last_script_error;
+persistent.last_script_error_context = boiler.status.last_script_error_context;
+persistent.last_script_error_time = boiler.status.last_script_error_time;
 }
 function savePersistentData()
 {
 copyStatusToPersistent();
 persistent.version = STORAGE.VERSION;
-Script.storage.setItem(
-STORAGE.KEY,
-JSON.stringify(persistent)
-);
+Script.storage.setItem(STORAGE.KEY, JSON.stringify(persistent));
 log(DEBUG.TRACE, "[TRACE] ", "Persistent data saved");
 }
 function resetStatistics()
@@ -308,18 +268,13 @@ function resetDailyStatistics()
 boiler.status.starts_today = 0;
 boiler.status.starts_today_date = dateKey();
 savePersistentData();
-log(DEBUG.INFO, "[INFO] ", "Daily statistics reset");
+log(DEBUG.INFO, "[INFO] ", "Daily start statistics reset");
 }
 function checkDailyStatisticsReset()
 {
 let today = dateKey();
 if (today === "")
 {
-return;
-}
-if (boiler.status.starts_today_date === "")
-{
-resetDailyStatistics();
 return;
 }
 if (boiler.status.starts_today_date === today)
@@ -329,63 +284,57 @@ return;
 resetDailyStatistics();
 publishStatus();
 }
+function createDefaultPersistentData()
+{
+return {
+version: STORAGE.VERSION,
+firmware_boots: 0,
+starts_today: 0,
+starts_today_date: "",
+total_starts: 0,
+total_runtime: 0,
+heating_seconds_this_cycle: 0,
+heating_cycle_date: "",
+warm_enough: false,
+warm_enough_since: "",
+watchdog_reboots: 0,
+watchdog_reason: "",
+last_watchdog_reboot: 0,
+script_error_count: 0,
+last_script_error: "",
+last_script_error_context: "",
+last_script_error_time: ""
+};
+}
 function loadPersistentData()
 {
 let json = Script.storage.getItem(STORAGE.KEY);
 if (json === null)
 {
-log(DEBUG.INFO, "[INFO] ", "No persistent data found");
+persistent = createDefaultPersistentData();
 savePersistentData();
 return;
 }
 try
 {
-persistent = JSON.parse(json);
+let stored = JSON.parse(json);
+persistent = createDefaultPersistentData();
+for (let key in persistent)
+{
+if (stored.hasOwnProperty(key))
+{
+persistent[key] = stored[key];
+}
+}
+copyPersistentToStatus();
+savePersistentData();
+log(DEBUG.INFO, "[INFO] ", "Persistent data loaded");
 }
 catch(error)
 {
-log(DEBUG.WARNING, "[WARNING] ", "Persistent data corrupted");
-persistent =
-{
-version         : STORAGE.VERSION,
-firmware_boots  : 0,
-starts_today    : 0,
-starts_today_date : "",
-total_starts    : 0,
-total_runtime   : 0,
-warm_enough     : false,
-warm_enough_since : "",
-watchdog_reboots : 0,
-watchdog_reason : "",
-last_watchdog_reboot : 0,
-script_error_count : 0,
-last_script_error : "",
-last_script_error_context : "",
-last_script_error_time : ""
-};
+log(DEBUG.WARNING, "[WARNING] ", "Persistent data corrupted; using defaults");
+persistent = createDefaultPersistentData();
 savePersistentData();
-return;
-}
-if (persistent.version !== STORAGE.VERSION)
-{
-log(DEBUG.WARNING, "[WARNING] ", "Persistent data version mismatch");
-}
-copyPersistentToStatus();
-log(DEBUG.INFO, "[INFO] ", "Persistent data loaded");
-log(DEBUG.INFO, "[INFO] ", "Firmware boots : " + boiler.status.firmware_boots);
-log(DEBUG.INFO, "[INFO] ", "Starts today   : " + boiler.status.starts_today);
-log(DEBUG.INFO, "[INFO] ", "Total starts   : " + boiler.status.total_starts);
-log(DEBUG.INFO, "[INFO] ", "Total runtime  : " + boiler.status.total_runtime + " s");
-}
-function copyKnownFields(source, target, label)
-{
-for (let key in source)
-{
-if (target.hasOwnProperty(key))
-{
-target[key] = source[key];
-log(DEBUG.TRACE, "[TRACE] ", label + "." + key + " = " + target[key]);
-}
 }
 }
 function processControllerCommand(command)
@@ -394,29 +343,16 @@ if (command.reset_statistics === true)
 {
 resetStatistics();
 }
-if (command.reset_warm_enough === true)
-{
-resetWarmEnough();
-}
-if (command.force_warm_enough === true)
-{
-forceWarmEnough();
-}
 }
 function markControllerOnline()
 {
-if (!boiler.status.controller_online)
-{
-log(DEBUG.INFO, "[INFO] ", "Controller online");
-}
 boiler.status.controller_online = true;
 boiler.status.watchdog = true;
 boiler.status.last_controller_update = "" + monotonicMs;
-boiler.status.last_controller_seen = monotonicMs;
+boiler.status.last_controller_seen = monotonicMs > 0 ? monotonicMs : 1;
 }
 function processControllerMessage(topic, message)
 {
-log(DEBUG.INFO, "[INFO] ", "Controller message received");
 updateLastMqttSeen();
 let data;
 try
@@ -425,7 +361,7 @@ data = JSON.parse(message);
 }
 catch(error)
 {
-log(DEBUG.ERROR, "[ERROR] ", "Invalid JSON");
+log(DEBUG.ERROR, "[ERROR] ", "Invalid controller JSON");
 return;
 }
 if (!data.boiler)
@@ -440,43 +376,21 @@ processControllerCommand(data.boiler.command);
 }
 if (!data.boiler.config)
 {
-if (!data.boiler.command)
-{
-log(DEBUG.ERROR, "[ERROR] ", "Missing config object");
-return;
-}
-if ((data.boiler.command.reset_warm_enough === true ||
-data.boiler.command.force_warm_enough === true) &&
-boiler.status.controller_config_received)
-{
-evaluateController();
-}
 publishStatus();
 return;
 }
-copyKnownFields(
-data.boiler.config,
-boiler.config,
-"config"
-);
+boiler.config.peak_prediction_active =
+typeof data.boiler.config.peak_prediction_active === "boolean"
+? data.boiler.config.peak_prediction_active
+: true;
 boiler.status.controller_config_received = true;
-if (data.boiler.energy)
-{
-copyKnownFields(
-data.boiler.energy,
-boiler.energy,
-"energy"
-);
-}
 evaluateController();
 publishStatus();
 }
 function mqttInit()
 {
 log(DEBUG.INFO, "[INFO] ", "MQTT framework initialized");
-MQTT.subscribe(
-TOPIC.CONTROLLER,
-function(topic, message)
+MQTT.subscribe(TOPIC.CONTROLLER, function(topic, message)
 {
 try
 {
@@ -486,35 +400,24 @@ catch(error)
 {
 recordScriptError("processControllerMessage", error);
 }
-}
-);
+});
 log(DEBUG.INFO, "[INFO] ", "Subscribed to " + TOPIC.CONTROLLER);
 }
 function mqttPublish(topic, object)
 {
-MQTT.publish(
-topic,
-JSON.stringify(object),
-1,
-false
-);
+MQTT.publish(topic, JSON.stringify(object), 1, false);
 }
 function publishStatus()
 {
 boiler.status.last_update = "" + monotonicMs;
-let payload =
-{
-api        : FIRMWARE.API,
-source     : "Shelly",
-firmware   : FIRMWARE.VERSION,
-timestamp  : boiler.status.last_update,
-boiler     : boiler
+let payload = {
+api: FIRMWARE.API,
+source: "Shelly",
+firmware: FIRMWARE.VERSION,
+timestamp: boiler.status.last_update,
+boiler: boiler
 };
-mqttPublish(
-TOPIC.STATUS,
-payload
-);
-log(DEBUG.TRACE, "[TRACE] ", "Status published");
+mqttPublish(TOPIC.STATUS, payload);
 }
 function setState(newState)
 {
@@ -695,22 +598,6 @@ function forceRelayOff()
 log(DEBUG.INFO, "[INFO] ", "Relay force OFF requested");
 setRelay(false);
 }
-function startRestartDelay()
-{
-if (boiler.status.restart_delay_active)
-{
-return;
-}
-boiler.status.restart_delay_active = true;
-boiler.status.restart_remaining =
-boiler.config.restart_delay;
-log(DEBUG.INFO, "[INFO] ",
-"Restart delay started (" +
-boiler.status.restart_remaining +
-" s)"
-);
-publishStatus();
-}
 function startBootDelay()
 {
 boiler.status.boot_delay_active = true;
@@ -738,109 +625,71 @@ log(DEBUG.INFO, "[INFO] ", "Boot delay expired");
 publishStatus();
 evaluateController();
 }
-function startStopHold()
+function currentLocalDate()
 {
-boiler.status.stop_hold_active = true;
-boiler.status.stop_hold_remaining = boiler.config.stop_hold;
-log(DEBUG.INFO, "[INFO] ",
-"Stop hold started (" +
-boiler.status.stop_hold_remaining +
-" s)"
-);
+let now = new Date();
+if (now.getFullYear() < 2020)
+{
+return null;
 }
-function updateStopHold()
-{
-if (!boiler.status.stop_hold_active)
-{
-return;
+return now;
 }
-boiler.status.stop_hold_remaining--;
-if (boiler.status.stop_hold_remaining > 0)
+function cycleDateKey()
 {
-return;
-}
-boiler.status.stop_hold_active = false;
-boiler.status.stop_hold_remaining = 0;
-log(DEBUG.INFO, "[INFO] ", "Stop hold expired");
-publishStatus();
-evaluateController();
-}
-function isPeakLimitExceeded()
+let now = currentLocalDate();
+if (now === null)
 {
-let maxEnergy =
-boiler.energy.quarter_max_energy_wh;
-let predictedEnergy =
-boiler.energy.predicted_with_boiler_wh;
-let quarterEnergy =
-boiler.energy.quarter_energy_wh;
-let latestSafeOff =
-boiler.energy.latest_safe_off_seconds;
-if (maxEnergy <= 0)
-{
-return boiler.energy.peak_margin < 0;
+return "";
 }
-if (predictedEnergy <= 0)
+if (now.getHours() < CONFIG.START_HOUR)
 {
-return boiler.energy.peak_margin < 0;
+now.setDate(now.getDate() - 1);
 }
-if (quarterEnergy >= maxEnergy)
+return "" + now.getFullYear() + "-" +
+("0" + (now.getMonth() + 1)).slice(-2) + "-" +
+("0" + now.getDate()).slice(-2);
+}
+function ensureHeatingCycle()
 {
-return true;
-}
-if (latestSafeOff > 0)
+let now = currentLocalDate();
+if (now === null)
 {
 return false;
 }
-if (!boiler.status.relay)
+let key = cycleDateKey();
+if (now.getHours() >= CONFIG.START_HOUR &&
+key !== boiler.status.heating_cycle_date)
 {
-return true;
+boiler.status.heating_cycle_date = key;
+boiler.status.heating_seconds_this_cycle = 0;
+boiler.status.warm_enough = false;
+boiler.status.warm_enough_since = "";
+savePersistentData();
+log(DEBUG.INFO, "[INFO] ", "New daily heating cycle: " + key);
+publishStatus();
 }
-return boiler.status.runtime >= boiler.config.peak_min_on_seconds;
+return key !== "" && key === boiler.status.heating_cycle_date;
 }
 function evaluateController()
 {
 if (boiler.status.boot_delay_active)
 {
-log(DEBUG.INFO, "[INFO] ", "Boot delay active");
 return;
 }
-if (boiler.status.restart_delay_active)
+if (!ensureHeatingCycle())
 {
-log(DEBUG.INFO, "[INFO] ", "Restart delay active");
-forceRelayOff();
-return;
-}
-if (boiler.status.stop_hold_active)
-{
-log(DEBUG.INFO, "[INFO] ", "Stop hold active");
-return;
-}
-if (!boiler.config.heating_enabled)
-{
-stopBoiler(STOP_REASON.HEATING_NOT_ALLOWED);
+stopBoiler(STOP_REASON.BEFORE_START_TIME);
 return;
 }
 if (boiler.status.warm_enough)
 {
-if (boiler.status.relay)
-{
 stopBoiler(STOP_REASON.WARM_ENOUGH);
-}
-log(DEBUG.INFO, "[INFO] ", "Boiler already warm enough");
 return;
 }
-if (isPeakLimitExceeded())
+if (boiler.status.controller_online &&
+boiler.config.peak_prediction_active)
 {
-log(DEBUG.WARNING, "[WARNING] ", "Peak limit exceeded");
-if (boiler.status.relay)
-{
-startRestartDelay();
-stopBoiler(STOP_REASON.PEAK_LIMIT);
-}
-else if (updateLastStopReason(STOP_REASON.PEAK_LIMIT))
-{
-publishStatus();
-}
+stopBoiler(STOP_REASON.PEAK_PREDICTION);
 return;
 }
 startBoiler();
@@ -863,123 +712,63 @@ function stopBoiler(reason)
 {
 if (!boiler.status.relay)
 {
-if (updateLastStopReason(reason))
-{
-publishStatus();
-}
+updateLastStopReason(reason);
 return;
 }
-boiler.status.runtime = 0;
 updateLastStopReason(reason);
-if (reason !== STOP_REASON.WARM_ENOUGH)
-{
-startStopHold();
-}
 log(DEBUG.INFO, "[INFO] ", "Boiler stopped (" + reason + ")");
 savePersistentData();
 relayOff();
-}
-function resetWarmEnough()
-{
-if (!boiler.status.warm_enough)
-{
-return;
-}
-boiler.status.warm_enough = false;
-boiler.status.warm_enough_since = "";
-log(DEBUG.INFO, "[INFO] ", "Warm enough flag reset");
-savePersistentData();
-publishStatus();
-}
-function forceWarmEnough()
-{
-markWarmEnough();
-savePersistentData();
-stopBoiler(STOP_REASON.WARM_ENOUGH);
-publishStatus();
 }
 function markWarmEnough()
 {
 boiler.status.warm_enough = true;
 boiler.status.warm_enough_since = "" + monotonicMs;
-log(DEBUG.INFO, "[INFO] ", "Boiler warm enough detected");
-}
-function isWarmEnoughDetected()
-{
-if (!boiler.status.relay)
-{
-return false;
-}
-if (boiler.status.runtime < CONFIG.WARMUP_MIN_RUNTIME)
-{
-return false;
-}
-if (!boiler.energy.house_power_valid)
-{
-return false;
-}
-if (boiler.energy.boiler_power <= 0)
-{
-return false;
-}
-return boiler.energy.house_power < boiler.energy.boiler_power;
 }
 function checkWarmEnough()
 {
-if (!isWarmEnoughDetected())
+if (boiler.status.heating_seconds_this_cycle < CONFIG.TARGET_HEATING_SECONDS)
 {
 return false;
 }
+if (!boiler.status.warm_enough)
+{
 markWarmEnough();
+log(DEBUG.INFO, "[INFO] ", "120 relay-on minutes reached");
+savePersistentData();
+}
 stopBoiler(STOP_REASON.WARM_ENOUGH);
 return true;
 }
+let runtimeSaveSeconds = 0;
 function systemTimerTask()
 {
 advanceClock(CONFIG.RUNTIME_INTERVAL);
 checkDailyStatisticsReset();
 checkControllerWatchdog();
 updateBootDelay();
-updateStopHold();
 if (boiler.status.relay)
 {
 boiler.status.runtime++;
 boiler.status.total_runtime++;
+boiler.status.heating_seconds_this_cycle++;
+runtimeSaveSeconds++;
 if (checkWarmEnough())
 {
-return;
+runtimeSaveSeconds = 0;
 }
-if (boiler.status.runtime >= boiler.config.max_runtime)
+else if (runtimeSaveSeconds >= 60)
 {
-log(DEBUG.WARNING, "[WARNING] ", "Maximum runtime exceeded");
-startRestartDelay();
-stopBoiler(STOP_REASON.MAX_RUNTIME);
+runtimeSaveSeconds = 0;
+savePersistentData();
 }
 }
-if (boiler.status.restart_delay_active)
-{
-if (boiler.status.relay)
-{
-relayOff();
-}
-boiler.status.restart_remaining--;
-if (boiler.status.restart_remaining <= 0)
-{
-boiler.status.restart_delay_active = false;
-boiler.status.restart_remaining = 0;
-log(DEBUG.INFO, "[INFO] ", "Restart delay expired");
-publishStatus();
 evaluateController();
-}
-}
 }
 function checkControllerWatchdog()
 {
-if (boiler.status.last_controller_seen === 0)
-{
-return;
-}
-if (!boiler.status.controller_online)
+if (boiler.status.last_controller_seen === 0 ||
+!boiler.status.controller_online)
 {
 return;
 }
@@ -989,7 +778,7 @@ return;
 }
 boiler.status.controller_online = false;
 boiler.status.watchdog = false;
-log(DEBUG.WARNING, "[WARNING] ", "Controller offline");
+log(DEBUG.WARNING, "[WARNING] ", "Controller offline; using local schedule");
 publishStatus();
 }
 let deviceInfoLoaded = false;

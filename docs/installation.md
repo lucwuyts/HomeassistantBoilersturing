@@ -2,42 +2,28 @@
 
 ## Home Assistant
 
-Plaats deze packagebestanden onder de Home Assistant package-map voor de boilercontroller:
+Plaats de YAML-bestanden uit `homeassistant/packages/boiler_controller/` onder de Home Assistant package-map:
 
 | Bestand | Doel |
 | ------- | ---- |
-| `boiler_parameters.yaml` | Instelbare parameters zoals boilervermogen, pieklimiet en timers |
-| `templates.yaml` | Planning, kwartierberekening en diagnose-sensoren |
-| `automations.yaml` | MQTT publicatie, warm-enough reset en Shelly offline alerts |
-| `scripts.yaml` | MQTT payloads naar Shelly |
-| `mqtt_status.yaml` | MQTT sensoren op basis van Shelly status |
+| `automations.yaml` | Publicatie van de piekvoorspelling en Shelly offline-meldingen |
+| `scripts.yaml` | Retained MQTT-configuratie met de piekvoorspelling |
+| `templates.yaml` | Shelly offline-status en laatste heartbeat |
+| `mqtt_status.yaml` | Relais-, aan-tijd-, warmte- en diagnose-entiteiten |
 
-Optionele Lovelace snippets:
+De package gebruikt deze bronentity:
 
-| Bestand | Doel |
-| ------- | ---- |
-| `dashboard_debug_card.yaml.txt` | Debugkaart voor status en diagnose |
-| `dashboard_parameters_card.yaml.txt` | Kaart om boilerparameters in te stellen |
+- `input_boolean.ems_kwartierpiek_voorspelling_actief`
 
-## Vereiste Home Assistant entities
+Er zijn geen boilerverbruiks- of vermogenmeters, pieklimieten, instelbare starttijd, restart delay of stop-hold meer nodig.
 
-De package verwacht deze bestaande bronentities:
+## Regeling en communicatieverlies
 
-| Entity | Doel |
-| ------ | ---- |
-| `sensor.verbruik_ade` | Actueel totaalvermogen van de nieuwe meter in W |
-| `sensor.verbruik_beneden_2` | Dagverbruik nieuwe meter in kWh |
-| `sensor.verbruik_beneden_3` | Nachtverbruik nieuwe meter in kWh |
-| `sensor.peak_current_average_quarterly_demand` | Lopende kwartiergemiddelde waarde in kW |
-| `input_boolean.energy_new_quarter` | Puls bij start van een nieuw kwartier |
-| `script.whatsapp_callmebot_checked_send` | Optionele WhatsApp alert voor Shelly offline/online |
-| `pyscript.send_mail` | Optionele e-mailalert voor Shelly offline |
+De Shelly start elke lokale verwarmingscyclus om 23:00. De kwartierpiekvoorspelling zet het relais tijdelijk uit; als de boolean weer uit gaat, hervat hij de verwarming. Na 7200 cumulatieve relais-aan-seconden markeert de Shelly de boiler als voldoende warm.
 
-De boiler gebruikt `sensor.verbruik_ade` als actuele vermogensmeting. `sensor.verbruik_beneden_2` en `sensor.verbruik_beneden_3` worden opgeteld in `sensor.boiler_meter_total_energy` voor het totale dag- en nachtverbruik in kWh. De kwartierpiekbeveiliging gebruikt daarnaast `sensor.peak_current_average_quarterly_demand` en `input_boolean.energy_new_quarter` van de netmeter.
+Als langer dan 120 seconden geen controllerbericht aankomt, negeert de Shelly de laatst ontvangen voorspelling en gebruikt hij zijn lokale 23:00-planning. Zodra Home Assistant weer publiceert, geldt de actuele voorspelling opnieuw. De Shelly-klok moet gesynchroniseerd zijn en zijn lokale tijdzone moet juist ingesteld zijn.
 
-Als de WhatsApp alert niet gebruikt wordt, verwijder of vervang dan de acties met `script.whatsapp_callmebot_checked_send` in `automations.yaml`.
-Als je e-mailservice anders heet dan `pyscript.send_mail`, pas dan die servicenaam aan in `automations.yaml`.
-De e-mailactie gebruikt `subject`, `message`, `recipients` en `html`, conform de bestaande `pyscript.send_mail` service.
+Een Home Assistant-herstart wist de verwarmingscyclus niet. Aan-tijd en `warm_enough` staan in Shelly `Script.storage`. Aan-tijd wordt minstens elke minuut persistent opgeslagen.
 
 ## MQTT topics
 
@@ -46,53 +32,25 @@ De e-mailactie gebruikt `subject`, `message`, `recipients` en `html`, conform de
 | `boiler/v1/controller` | Home Assistant naar Shelly | ja voor configuratie |
 | `boiler/v1/status` | Shelly naar Home Assistant | nee |
 
-De MQTT broker draait extern. Home Assistant en Shelly moeten allebei met dezelfde broker verbonden zijn.
+Home Assistant en Shelly moeten dezelfde MQTT broker gebruiken.
 
 ## Shelly build
 
-Maak het Shelly script vanuit de projectmap:
+Maak het script vanuit de projectmap:
 
 ```powershell
 cd build
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Het resultaat staat in:
-
-```text
-build/boiler_controller.js
-```
-
-Upload dit volledige bestand als Shelly script. De build-output is geminified om minder geheugen op de Shelly te gebruiken; de bronbestanden in `shelly/src` blijven leesbaar. De debugknop voor handmatig stoppen vereist deze update, omdat de Shelly de nieuwe `force_warm_enough`-command moet herkennen.
-De buildversie gebruikt het formaat:
-
-```text
-YYYY.MM.DD-NN
-```
+Upload `build/boiler_controller.js` als Shelly script en start het. De build combineert de leesbare bronbestanden in `shelly/src/`.
 
 ## Controle na installatie
 
-Controleer in Home Assistant:
-
 - `sensor.shelly_boiler_script_version` toont de nieuwe buildversie.
-- `sensor.shelly_boiler_state` wordt gevuld.
-- `binary_sensor.shelly_boiler_relay` volgt het echte relais.
-- `sensor.boiler_predicted_quarter_peak_w` en `sensor.boiler_quarter_energy_wh` blijven ook vóór het ingestelde startuur berekenen.
-- `binary_sensor.boiler_shelly_offline` blijft `off` zolang Shelly heartbeat binnenkomt.
-
-Controleer op MQTT:
-
-- `boiler/v1/controller` bevat het laatste retained controllerbericht van Home Assistant.
-- `boiler/v1/status` krijgt elke minuut een nieuw niet-retained heartbeat/statusbericht van Shelly.
-- Er staat geen retained bericht meer op `boiler/v1/status`. Wis een oud retained statusbericht eenmalig op de broker als MQTT Explorer nog `RETAINED` toont.
-
-## Release checklist
-
-Voor een release:
-
-1. YAML valideren of Home Assistant configuratiecheck uitvoeren.
-2. `build/build.ps1` draaien.
-3. `build/boiler_controller.js` uploaden naar Shelly.
-4. Shelly script starten.
-5. In Home Assistant controleren of de scriptversie, heartbeat en relaisstatus binnenkomen.
-6. Dashboard controleren tijdens minstens een verwarmingscyclus.
+- `binary_sensor.shelly_boiler_relay` volgt het fysieke relais.
+- `binary_sensor.shelly_boiler_warm_enough` wordt aan na 120 minuten totale relais-aan-tijd.
+- `sensor.shelly_boiler_heating_cycle_seconds` toont de actieve aan-tijd van de lopende cyclus.
+- `binary_sensor.shelly_boiler_controller_online` volgt de controllerberichten van Home Assistant.
+- `boiler/v1/controller` bevat `boiler.config.peak_prediction_active`.
+- `boiler/v1/status` ontvangt elke minuut een heartbeat/statusbericht.

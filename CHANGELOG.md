@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.11
+- Boilerregeling vereenvoudigd naar een lokale Shelly-cyclus vanaf 23:00 en een pauze op basis van `input_boolean.ems_kwartierpiek_voorspelling_actief`.
+- Stroommetingen, kwartierberekeningen, maximum runtime, restart delay en stop-hold verwijderd uit de boilerregeling.
+- Shelly telt cumulatieve relais-aan-tijd tot 120 minuten en bewaart de teller en `warm_enough` tussen Home Assistant-herstarts.
+- Shelly gebruikt de lokale cyclus als Home Assistant 120 seconden geen controllerberichten stuurt.
+
 ## 2026.09.06
 - Shelly offline/online WhatsApp CallMeBot alerts zijn vervangen door Pushover; de bestaande mailmelding bij offline blijft bestaan.
 - Alerttimestamp ondersteunt tijdelijk zowel `sensor.boiler_shelly_last_seen` als `sensor.boiler_shelly_last_seen_2`, omdat Home Assistant bij een entity registry-conflict een `_2` suffix kan maken.

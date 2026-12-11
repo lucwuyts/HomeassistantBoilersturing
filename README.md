@@ -1,36 +1,15 @@
 # Home Assistant Boiler Controller
 
-Dit project bevat een autonome boilercontroller voor een Shelly Pro 1 Gen2, aangestuurd via MQTT door Home Assistant.
+Deze controller stuurt een elektrische boiler aan via een Shelly Pro 1 Gen2.
 
-De kernregel is:
+## Regeling
 
-```text
-Home Assistant bepaalt WANNEER verwarmen zinvol is.
-Shelly beslist OF verwarmen veilig kan en schakelt het relais.
-```
+- De Shelly start een dagelijkse verwarmingscyclus om 23:00 lokale tijd.
+- `input_boolean.ems_kwartierpiek_voorspelling_actief` pauzeert de boiler zolang die aan staat. Zodra de helper uit gaat, hervat de verwarming.
+- Alleen werkelijke relais-aan-tijd telt. Na 120 cumulatieve minuten wordt `warm_enough` gezet en blijft de boiler uit tot de volgende cyclus.
+- De Shelly bewaart de cumulatieve aan-tijd en `warm_enough` in `Script.storage`. Een Home Assistant-herstart wist die status niet.
+- Als de Shelly langer dan 120 seconden geen controllerbericht ontvangt, negeert hij de laatst bekende piekvoorspelling en volgt hij zijn lokale 23:00-cyclus tot 120 minuten aan-tijd is bereikt. Na terugkeer van Home Assistant neemt de voorspelling de regeling weer over.
 
-Home Assistant levert configuratie, planning en energiemetingen. De Shelly blijft de controller voor runtime, restart delay, watchdog, persistentie, piekbeveiliging en relaissturing.
+Home Assistant publiceert alleen de piekvoorspellingsstatus. Er wordt geen netverbruik, boilervermogen of kwartierenergie meer naar de Shelly gestuurd.
 
-## Structuur
-
-```text
-build/              Buildoutput en buildscript
-build/build.ps1     Concateneert Shelly-bronbestanden in vaste volgorde
-docs/               Architectuur, protocol en werkdocumentatie
-homeassistant/      Home Assistant packages
-shelly/src/         Genummerde Shelly JavaScript-bronbestanden
-test/               Test- en protocolvoorbeelden
-```
-
-## Belangrijke regels
-
-- Geen npm, bundler, imports, modules of TypeScript.
-- Shelly krijgt uiteindelijk een enkel JavaScript-bestand.
-- Tijdens ontwikkeling staat de Shelly-code opgesplitst in `shelly/src/`.
-- `build/build.ps1` gebruikt een expliciete bestandslijst.
-- Home Assistant schakelt het relais nooit rechtstreeks.
-- Veiligheid gaat altijd boven comfort en kostenoptimalisatie.
-
-## Redenen achter deze automatisering
-
-Het dagelijkse startuur om de boiler te verwarmen is instelbaar via `input_datetime.boiler_day_start_time`. Home Assistant herstelt de laatst ingestelde waarde na een herstart. De boilersturing gebruikt dit startuur om de verwarming toe te staan. Tegelijk moet vermeden worden dat de kwartierpiek te hoog wordt wanneer er ook andere verbruikers actief zijn. Home Assistant berekent daarom continu een voorspelling van het kwartierverbruik. De Shelly gebruikt die informatie lokaal om de boiler tijdelijk uit te schakelen wanneer de ingestelde pieklimiet dreigt overschreden te worden.
+Voor de zelfstandige start moet de Shelly-klok gesynchroniseerd zijn en de juiste lokale tijdzone hebben.

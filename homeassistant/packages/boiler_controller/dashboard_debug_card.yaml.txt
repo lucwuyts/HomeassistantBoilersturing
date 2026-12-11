@@ -1,6 +1,6 @@
 views:
   - type: sections
-    max_columns: 4
+    max_columns: 3
     title: Boiler
     path: boiler
     sections:
@@ -8,209 +8,65 @@ views:
         cards:
           - type: heading
             heading_style: title
-            heading: Debug
-          - type: vertical-stack
-            cards:
-              - type: history-graph
-                title: Boiler debug historiek
-                hours_to_show: 2
-                entities:
-                  - entity: binary_sensor.shelly_boiler_relay
-                    name: Relais
-                  - entity: binary_sensor.shelly_boiler_restart_delay_active
-                    name: Restart delay
-                  - entity: binary_sensor.shelly_boiler_stop_hold_active
-                    name: Stop-hold
-                  - entity: binary_sensor.shelly_boiler_warm_enough
-                    name: Warm genoeg
-                  - entity: binary_sensor.boiler_heating_allowed
-                    name: HA allowed
-                  - entity: binary_sensor.boiler_shelly_offline
-                    name: Offline
-              - type: entities
-                title: Boiler Controller
-                show_header_toggle: false
-                entities:
-                  - entity: sensor.shelly_boiler_state
-                    name: Shelly state
-                  - entity: binary_sensor.shelly_boiler_relay
-                    name: Relais
-                  - entity: binary_sensor.boiler_heating_allowed
-                    name: HA heating allowed
-                  - entity: binary_sensor.shelly_boiler_warm_enough
-                    name: Warm genoeg
-                  - entity: sensor.shelly_boiler_last_stop_reason
-                    name: Laatste stopreden
-                  - entity: sensor.boiler_reason_text
-                    name: HA reden
-                  - entity: sensor.boiler_controller_state
-                    name: HA controller state
-              - type: button
-                name: Boiler handmatig stoppen
-                icon: mdi:water-off
-                show_state: false
-                tap_action:
-                  action: perform-action
-                  perform_action: script.boiler_force_warm_enough
-                  confirmation:
-                    text: Markeer de boiler als warm genoeg en stop de verwarming?
-              - type: entities
-                title: Planning en beveiliging
-                show_header_toggle: false
-                entities:
-                  - entity: input_datetime.boiler_day_start_time
-                    name: Dagelijks startuur
-                  - entity: binary_sensor.boiler_heating_allowed
-                    name: Verwarmen toegestaan
-                  - entity: binary_sensor.shelly_boiler_restart_delay_active
-                    name: Restart delay actief
-                  - entity: sensor.shelly_boiler_restart_remaining
-                    name: Restart resterend
-                  - entity: binary_sensor.shelly_boiler_boot_delay_active
-                    name: Boot delay actief
-                  - entity: sensor.shelly_boiler_boot_delay_remaining
-                    name: Boot delay resterend
-                  - entity: binary_sensor.shelly_boiler_stop_hold_active
-                    name: Stop-hold actief
-                  - entity: sensor.shelly_boiler_stop_hold_remaining
-                    name: Stop-hold resterend
-              - type: entities
-                title: Energie
-                show_header_toggle: false
-                entities:
-                  - entity: sensor.boiler_house_power
-                    name: Huisverbruik
-                  - entity: sensor.boiler_meter_total_energy
-                    name: Meter dag + nacht
-                  - entity: sensor.boiler_power
-                    name: Boiler vermogen
-                  - entity: sensor.boiler_predicted_quarter_peak_w
-                    name: Voorspelde kwartierpiek
-                  - entity: sensor.boiler_peak_limit
-                    name: Pieklimiet
-                  - entity: sensor.boiler_peak_margin_w
-                    name: Piekmarge HA
-                  - entity: sensor.boiler_peak_headroom_wh
-                    name: Piekruimte Wh
-                  - entity: sensor.boiler_predicted_with_boiler_wh
-                    name: Voorspeld met boiler
-                  - entity: sensor.boiler_predicted_without_boiler_wh
-                    name: Voorspeld zonder boiler
-                  - entity: sensor.boiler_latest_safe_off_seconds
-                    name: Laatste veilige stop
-                  - entity: sensor.boiler_peak_decision
-                    name: Piekbeslissing
-                  - entity: sensor.shelly_boiler_peak_margin
-                    name: Piekmarge Shelly
-                  - entity: sensor.shelly_boiler_predicted_quarter_peak
-                    name: Voorspelde piek Shelly
-              - type: entities
-                title: Shelly diagnose
-                show_header_toggle: false
-                entities:
-                  - entity: binary_sensor.boiler_shelly_offline
-                    name: Shelly offline
-                  - entity: sensor.boiler_shelly_last_seen_2
-                    name: Laatste heartbeat
-                  - entity: binary_sensor.shelly_boiler_controller_online
-                    name: Controller online
-                  - entity: sensor.shelly_boiler_last_controller_update
-                    name: Laatste controller update
-                  - entity: sensor.shelly_boiler_last_controller_age
-                    name: Leeftijd controllerbericht
-                  - entity: binary_sensor.shelly_boiler_wifi_connected
-                    name: Wifi verbonden
-                  - entity: sensor.shelly_boiler_wifi_rssi
-                    name: Wifi RSSI
-                  - entity: binary_sensor.shelly_boiler_mqtt_connected
-                    name: MQTT verbonden
-                  - entity: sensor.shelly_boiler_ram_free
-                    name: Vrij RAM
-                  - entity: sensor.shelly_boiler_uptime
-                    name: Uptime
-                  - entity: sensor.shelly_boiler_starts_today
-                    name: Boiler Starts vandaag
-                  - entity: sensor.shelly_boiler_total_starts
-                    name: Boiler Starts totaal
-                  - entity: sensor.shelly_boiler_total_runtime
-                    name: Runtime totaal
-                  - entity: sensor.shelly_boiler_script_version
-                    name: Script versie
-                  - entity: sensor.shelly_boiler_firmware_version
-                    name: Shelly firmware
-                  - entity: sensor.shelly_boiler_firmware_boots
-                    name: Firmware boots
-                  - entity: sensor.shelly_boiler_watchdog_reboots
-                    name: Watchdog reboots
-                  - entity: sensor.shelly_boiler_watchdog_reason
-                    name: Watchdog reden
-                  - entity: sensor.shelly_boiler_script_error_count
-                    name: Script fouten
-                  - entity: sensor.shelly_boiler_last_script_error_context
-                    name: Laatste scriptfout context
-                  - entity: sensor.shelly_boiler_last_script_error
-                    name: Laatste scriptfout
-                  - entity: sensor.shelly_boiler_last_script_error_time
-                    name: Laatste scriptfout tijd
+            heading: Boiler
+          - type: entities
+            title: Regeling
+            show_header_toggle: false
+            entities:
+              - entity: binary_sensor.shelly_boiler_relay
+                name: Relais
+              - entity: binary_sensor.shelly_boiler_warm_enough
+                name: Voldoende warm
+              - entity: sensor.shelly_boiler_heating_cycle_seconds
+                name: Aan-tijd sinds 23:00 (seconden)
+              - entity: input_boolean.ems_kwartierpiek_voorspelling_actief
+                name: Kwartierpiek voorspeld
+              - entity: binary_sensor.shelly_boiler_controller_online
+                name: Home Assistant verbonden
+              - entity: sensor.shelly_boiler_last_stop_reason
+                name: Laatste stopreden
+          - type: history-graph
+            title: Boiler regeling
+            hours_to_show: 12
+            entities:
+              - entity: binary_sensor.shelly_boiler_relay
+                name: Relais
+              - entity: input_boolean.ems_kwartierpiek_voorspelling_actief
+                name: Piekvoorspelling
+              - entity: binary_sensor.shelly_boiler_warm_enough
+                name: Voldoende warm
       - type: grid
         cards:
           - type: heading
-            heading: Shelly
             heading_style: title
+            heading: Shelly diagnose
           - type: entities
+            entities:
+              - entity: binary_sensor.boiler_shelly_offline
+                name: Shelly offline
+              - entity: sensor.boiler_shelly_last_seen
+                name: Laatste heartbeat
+              - entity: sensor.shelly_boiler_uptime
+                name: Uptime
+              - entity: sensor.shelly_boiler_script_version
+                name: Script versie
+              - entity: sensor.shelly_boiler_watchdog_reason
+                name: Watchdog reden
+              - entity: sensor.shelly_boiler_script_error_count
+                name: Script fouten
+          - type: entities
+            title: Shelly apparaat
             entities:
               - entity: switch.boiler_shelly
               - entity: sensor.boiler_shelly_signaalsterkte
               - entity: sensor.boiler_shelly_temperatuur
-              - entity: sensor.boiler_shelly_uptime
               - entity: button.boiler_shelly_herstarten
-          - show_name: true
-            show_icon: true
-            type: button
-            name: Boiler Shelly
-            icon: mdi:water
+          - type: button
+            name: Boiler Shelly openen
+            icon: mdi:water-boiler
             tap_action:
               action: url
               url_path: http://10.0.250.93
-            icon_height: 50px
-            show_state: true
-      - type: grid
-        cards:
-          - type: heading
-            heading_style: title
-            heading: Instellingen
-          - type: vertical-stack
-            cards:
-              - type: entities
-                title: Boiler parameters
-                show_header_toggle: false
-                entities:
-                  - entity: input_number.boiler_power
-                    name: Boiler vermogen
-                  - entity: input_number.boiler_peak_limit
-                    name: Pieklimiet
-                  - entity: input_number.boiler_peak_safety_margin_wh
-                    name: Piek veiligheidsmarge
-                  - entity: input_number.boiler_peak_min_on_seconds
-                    name: Minimum aan-tijd piekstop
-              - type: entities
-                title: Boiler timers
-                show_header_toggle: false
-                entities:
-                  - entity: input_number.boiler_max_runtime
-                    name: Maximum runtime
-                  - entity: input_number.boiler_restart_delay
-                    name: Restart delay
-                  - entity: input_number.boiler_stop_hold
-                    name: Stop-hold
-              - type: entities
-                title: Boiler planning
-                show_header_toggle: false
-                entities:
-                  - entity: binary_sensor.boiler_heating_allowed
-                    name: Verwarmen toegestaan
-                  - entity: sensor.boiler_peak_decision
-                    name: Piekbeslissing
     cards: []
     header:
       card:
