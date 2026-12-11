@@ -1,7 +1,7 @@
 const FIRMWARE =
 {
 NAME        : "Boiler Controller",
-VERSION     : "2026.12.11-02",
+VERSION     : "2026.12.11-03",
 API         : 1
 };
 const CONFIG =
@@ -634,6 +634,48 @@ return null;
 }
 return now;
 }
+function localDateKey(year, month, day)
+{
+return "" + year + "-" +
+("0" + month).slice(-2) + "-" +
+("0" + day).slice(-2);
+}
+function daysInMonth(year, month)
+{
+if (month === 2)
+{
+return (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0))
+? 29
+: 28;
+}
+if (month === 4 || month === 6 || month === 9 || month === 11)
+{
+return 30;
+}
+return 31;
+}
+function previousLocalDateKey(now)
+{
+let year = now.getFullYear();
+let month = now.getMonth() + 1;
+let day = now.getDate();
+if (day > 1)
+{
+day--;
+}
+else if (month > 1)
+{
+month--;
+day = daysInMonth(year, month);
+}
+else
+{
+year--;
+month = 12;
+day = 31;
+}
+return localDateKey(year, month, day);
+}
 function cycleDateKey()
 {
 let now = currentLocalDate();
@@ -641,13 +683,17 @@ if (now === null)
 {
 return "";
 }
-if (now.getHours() < CONFIG.START_HOUR)
+let today = localDateKey(
+now.getFullYear(),
+now.getMonth() + 1,
+now.getDate()
+);
+if (now.getHours() >= CONFIG.START_HOUR)
 {
-now.setDate(now.getDate() - 1);
+return today;
 }
-return "" + now.getFullYear() + "-" +
-("0" + (now.getMonth() + 1)).slice(-2) + "-" +
-("0" + now.getDate()).slice(-2);
+let previous = previousLocalDateKey(now);
+return boiler.status.heating_cycle_date === previous ? previous : "";
 }
 function ensureHeatingCycle()
 {
