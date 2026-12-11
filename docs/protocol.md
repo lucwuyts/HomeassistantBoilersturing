@@ -28,6 +28,8 @@ Home Assistant publiceert retained met QoS 1. De enige bedrijfsinstelling is de 
 
 Als de waarde `true` is en Home Assistant communiceert, pauzeert de Shelly door het relais uit te schakelen. Bij `false` hervat de Shelly de verwarming als de lopende cyclus nog niet voldoende warm is.
 
+Als de helper in Home Assistant `unknown` of `unavailable` is, publiceert het script `true` als fail-safe. De niet-bestaande state `none` wordt niet gebruikt.
+
 Na 120 seconden zonder controllerbericht vervalt de laatst ontvangen voorspelling en neemt de lokale regeling over. De Shelly gebruikt zijn gesynchroniseerde lokale klok voor het startuur van 23:00.
 
 ## Statusbericht

@@ -5,6 +5,7 @@
 - Stroommetingen, kwartierberekeningen, maximum runtime, restart delay en stop-hold verwijderd uit de boilerregeling.
 - Shelly telt cumulatieve relais-aan-tijd tot 120 minuten en bewaart de teller en `warm_enough` tussen Home Assistant-herstarts.
 - Shelly gebruikt de lokale cyclus als Home Assistant 120 seconden geen controllerberichten stuurt.
+- MQTT-publicatie behandelt geldige helperstates (`on`/`off`) en tijdelijk `unknown`/`unavailable`; de ongeldige `none` state is verwijderd.
 
 ## 2026.09.06
 - Shelly offline/online WhatsApp CallMeBot alerts zijn vervangen door Pushover; de bestaande mailmelding bij offline blijft bestaan.
@@ -22,4 +23,3 @@
 - Quarter Detector toegevoegd
 - Boilerparameters opgesplitst
 - Eerste controllerlogica
-

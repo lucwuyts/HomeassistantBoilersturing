@@ -15,7 +15,7 @@ script:
               "timestamp": "{{ now().isoformat() }}",
               "boiler": {
                 "config": {
-                  "peak_prediction_active": {{ (is_state('input_boolean.ems_kwartierpiek_voorspelling_actief', 'on') or states('input_boolean.ems_kwartierpiek_voorspelling_actief') in ['unknown', 'unavailable', 'none']) | lower }}
+                  "peak_prediction_active": {{ (is_state('input_boolean.ems_kwartierpiek_voorspelling_actief', 'on') or states('input_boolean.ems_kwartierpiek_voorspelling_actief') in ['unknown', 'unavailable']) | lower }}
                 }
               }
             }
